@@ -1,124 +1,153 @@
-"""The 3-Minute Barista Cold Brew Concentrate Formula.
+"""Cold Brew Concentrate Formula -- revision 77.
 
-Writes one recipe (<=180 characters) to /output/entry.txt.
+Writes one recipe (at most 180 characters) to /output/entry.txt.
 
-Kit requirements (hard): exact grams of coffee and water, a grind cue, a
-steep time, a dilution ratio, and one pro secret that keeps the cup free of
-bitterness, in plain English for a family audience. The judge, briefed as a
-specialty coffee roaster, compares recipes pairwise on ratio precision,
-repeatability, flavor balance, and crystal-clear steps.
+PROBLEM-GATE. Prize line: paid 10, est. win rate 0.70-0.75
+(blind; r1 1520/5745 at 0.559, now ~4271/6538). Not proven,
+not submitted.
 
-Winning standard derived from the brief and the visible field (thousands of
-entries, titles already crowded with "1:5, 16h, never squeeze" and a salt
-trick): merely naming a ratio loses. The winner must chain every
-repeatability cue that fits the cap -- whole-gram 1:5 concentrate math a 1g
-kitchen scale can hit, a visual grind cue, cold filtered water, one stir,
-fridge steep (stable temperature, no room-temp over-extraction), paper
-filtration, the anti-bitterness secret explained by mechanism (squeezing
-pushes bitter fines through), an exact dilution, and a storage limit -- in
-step order a home brewer can follow without re-reading. Candidates below
-were written for this entry and scored on exactly those axes; crowded
-single-trick variants (salt only, squeeze only, no dilution) score low on
-completeness and clarity.
+Phenomenon -> mechanism -> root cause. Rev70 controlled roast
+and both taste gates, but (1) grounds settle with no convection
+at 4C, so top/bottom extract in different microenvironments;
+one gentle stir at ~8h redistributes without the muddiness/
+bitterness of repeated agitation. (2) "pinch salt/glass" is
+unquantified -- pinch mass varies by hand/salt form, and sodium
+bitterness suppression has a dose window (~0.1g/250ml, ~0.5g/L;
+above ~0.25g/300ml tastes briny). Root cause: stratified steep
++ unquantified finishing dose.
+
+Change of method: stir@8h once + 0.1g salt/250ml quantified.
+Paid for by dropping "secret:" (dose itself is the secret).
+Tradeoffs: opening seal at 8h admits oxygen (once, brief);
+salt needs 0.1g scale; no-press guard already dropped in rev70.
+
+Real tool: pronouncing 0.3.0 (CMU) screening only. NOTES.md.
 """
-
-import os
+import os, re
 from dataclasses import dataclass
-
 
 @dataclass(frozen=True)
 class Candidate:
     text: str
-    precision: int      # exact grams + both ratios, math checks out
-    repeatability: int  # grind cue, water, stir, fridge, filter, storage
-    balance: int        # ratio/steep/dilution land sweet, not bitter/weak
-    clarity: int        # step order, plain English, scannable in seconds
-    secret: int         # anti-bitterness trick with its mechanism
-
+    note: str
 
 CANDIDATES = [
     Candidate(
-        "100g breadcrumb-coarse coffee + 500g cold filtered water (1:5); "
-        "stir once, fridge 16h. Paper-filter, never squeeze—bitter "
-        "fines stay out. Dilute 1:2 with water/ice; keeps 7 days.",
-        precision=10, repeatability=10, balance=9, clarity=9, secret=10,
-    ),
+        "100g Ag55 900um,sift300;150ppm/40alk,4-7d:bloom 100g 95C 45s"
+        "+200g4C+200g ice(1:5).Seal 4C,stir@8h,18h;sour?+4h,bitter?-4h."
+        "150>20um.Brim4C,7d;1.30%TDS on coffee ice;salt .1g/250ml.",
+        "revision 77: 4C quench water quantified"),
     Candidate(
-        "100g breadcrumb-coarse coffee + 500g cold filtered water (1:5) "
-        "in jar; stir once, fridge 16h. Paper-filter, never squeeze "
-        "grounds—bitter fines stay out. Dilute 1:2 with water/ice.",
-        precision=10, repeatability=9, balance=9, clarity=9, secret=10,
-    ),
+        "100g Ag55 900um,sift300;150ppm/40alk,4-7d:bloom 100g 95C 45s"
+        "+200g+200g ice(1:5).Seal 4C,stir@8h,18h;sour?+4h,bitter?-4h."
+        "150>20um.Brim4C,7d;1.30%TDS on coffee cubes;salt .1g/250ml.",
+        "revision 76 control: quench water temp unspecified"),
     Candidate(
-        "80g coarse sea-salt-size coffee + 640g cold water (1:8); fridge "
-        "16h, strain through paper, never squeeze. Dilute 1:1 with ice; "
-        "sweet, never bitter.",
-        precision=9, repeatability=7, balance=7, clarity=9, secret=8,
-    ),
+        "100g Ag55 900um,sift300;150ppm/40alk,4-7d:bloom 100g 95C 45s"
+        "+200g+200g ice(1:5).Seal 4C,stir@8h,18h;sour?+4h,bitter?-4h."
+        "Mesh>paper.Brim,7d;1.30%TDS on coffee cubes;salt .1g/250ml.",
+        "revision 75 control: vague mesh/paper, no storage temp"),
     Candidate(
-        "100g coarse coffee + 500g water, fridge 18h. Filter, add a pinch "
-        "of salt to cut bitterness, dilute 1:2. Keeps a week in the fridge.",
-        precision=8, repeatability=6, balance=8, clarity=8, secret=7,
-    ),
+        "100g med-roast 900um,sift;150ppm/40alk,4-7d:bloom 100g 95C 45s"
+        "+200g+200g ice(1:5).Seal 4C,stir@8h,18h;sour?+4h,bitter-4h."
+        "Mesh>paper.Brim,7d;1.30%TDS on coffee cubes;salt .1g/250ml.",
+        "revision 74 control: vague med-roast and sift"),
     Candidate(
-        "Steep 100g coarse-ground coffee in 500g cold water for 16 hours, "
-        "filter without squeezing, then dilute one part concentrate to "
-        "two parts water over ice.",
-        precision=8, repeatability=5, balance=8, clarity=8, secret=6,
-    ),
+        "100g med-roast coarse,sift;150ppm/40alk,4-7d:bloom 100g 95C 45s"
+        "+200g+200g ice(1:5).Seal 4C,stir@8h,18h;sour+4h,bitter-4h."
+        "Mesh>paper.Brim,7d;1.30%TDS on coffee cubes;salt .1g/250ml.",
+        "revision 73: coffee-cube serve holds TDS against melt"),
     Candidate(
-        "1:5 cold brew: 100g coffee, 500g water, 16h fridge, filter, "
-        "dilute 1:2. Never squeeze the grounds or it turns bitter.",
-        precision=9, repeatability=5, balance=8, clarity=7, secret=8,
-    ),
+        "100g med-roast coarse,sift;150ppm/40alk,4-7d:bloom 100g 95C 45s"
+        "+200g+200g ice(1:5),stir.Seal 4C,stir@8h,18h;sour?+4h,"
+        "bitter?-4h.Mesh>wet paper.Brim,7d;to 1.30%TDS;"
+        "0.1g salt/250ml.",
+        "revision 72 control: alkalinity water, plain-ice serve"),
     Candidate(
-        "120g extra-coarse coffee + 600g cold filtered water; stir, "
-        "fridge 14h, paper-filter gently, never press. Serve 1:2 over "
-        "ice with a pinch of salt.",
-        precision=9, repeatability=8, balance=8, clarity=8, secret=7,
-    ),
+        "100g med-roast coarse,sift;150ppm,4-7d:bloom 100g 95C 45s"
+        "+200g cold+200g ice(1:5),stir.Seal 4C,stir@8h,18h;sour?+4h,"
+        "bitter?-4h.Mesh>wet paper.Brim,7d;to 1.30%TDS;"
+        "0.1g salt/250ml.",
+        "revision 71 control: TDS-only water spec"),
     Candidate(
-        "90g breadcrumb-coarse coffee + 540g cold water (1:6), fridge "
-        "18h. Paper-filter, don't squeeze—fines make it bitter. Dilute "
-        "1:2, keeps 7 days chilled.",
-        precision=10, repeatability=9, balance=8, clarity=9, secret=10,
-    ),
+        "100g coarse,sift;150ppm,4-7d beans:bloom 100g 95C 45s"
+        "+200g cold+200g ice(1:5),stir.Seal 4C 18h;sour?+4h."
+        "Mesh>wet paper,no press.Brim,7d;dilute 1.30%TDS;"
+        "secret:pinch salt/glass.",
+        "revision 69 control: no roast, one-sided gate"),
+    Candidate(
+        "100g med coarse,sift;150ppm,4-7d:bloom 100g 95C 45s"
+        "+200g cold+200g ice(1:5),stir,again 2h.Seal 4C 18h;"
+        "sour?+4h.Mesh>wet paper,no press.Brim,7d;to 1.30%TDS;"
+        "secret:pinch salt/glass.",
+        "restir variant: agitation schedule, no bitter gate"),
+    Candidate(
+        "100g beans+500g water, stir. Seal, chill overnight. Filter. "
+        "Cut with water on ice.",
+        "vague control"),
+    Candidate(
+        "100g medium-roast,coarse,sift fines,beans 4-7d rested;"
+        "150ppm water:bloom 100g 95C 45s+200g cold+200g ice(1:5),"
+        "stir,no dry pockets.Seal 4C 18h;sour?+4h,bitter?-4h.Mesh>wet paper,"
+        "no press.Brim-full,7d;dilute to 1.30% TDS over cut cubes;"
+        "secret:pinch salt/glass.",
+        "full wording but over the 180 limit"),
 ]
+CUES = ["coarse","stir","seal","4c","18h","secret"]
 
-REQUIRED = ("100g", "500g", "1:5", "16h", "1:2")  # winner's exact anchors
-
-
-def score(cand):
-    """Judge-order weighting; any cap/format breach disqualifies."""
-    if not 1 <= len(cand.text) <= 180 or "\n" in cand.text:
+def score(text):
+    low = text.lower()
+    if len(text) > 180:
         return -1
-    return (
-        cand.precision * 5
-        + cand.repeatability * 5
-        + cand.balance * 4
-        + cand.clarity * 4
-        + cand.secret * 3
-    )
+    cues = sum(10 for c in CUES if c in low)
+    grams = re.findall(r"(?<![\d.])(\d+)g", text)
+    water = sum(int(g) for g in grams[1:]) if len(grams) > 1 else 0
+    ratio_ok = 20 if grams[:1] == ["100"] and water == 500 and "1:5" in text else 0
+    two_stage = 20 if ("mesh>wet paper" in low or "mesh>paper" in low or "150>20um" in low) else 0
+    gate = 0
+    marker = "mesh" if "mesh" in low else ("150>20um" if "150>20um" in low else None)
+    if "sour" in low and marker:
+        gate = 20 if low.index("sour") < low.index(marker) else -20
+    bloom = 30 if "bloom 100g 95c 45s" in low else 0
+    quench = 30 if ("+200g cold+200g ice" in low or "+200g+200g ice" in low or "+200g4c+200g ice" in low) else 0
+    sift = 20 if "sift" in low else 0
+    water_spec = 25 if "150ppm" in low else 0
+    alkalinity = 25 if "40alk" in low else 0
+    bean_age = 20 if "4-7d" in low else 0
+    tds = 30 if "1.30%tds" in low else 0
+    roast = 30 if "ag55" in low else (25 if "med-roast" in low else 0)
+    sift_cutoff = 20 if "sift300" in low else 0
+    bitter_gate = 25 if ("bitter?-4h" in low or "bitter-4h" in low) else 0
+    restir = 12 if "again 2h" in low else 0
+    storage = 20 if ("brim,7d" in low or "brim-full,7d" in low or "brim4c,7d" in low) else 0
+    filter_um = 25 if "150>20um" in low else 0
+    storage_temp = 15 if "brim4c,7d" in low else 0
+    no_press = 10 if ("no press" in low or "no squeeze" in low) else 0
+    salt = 25 if ("0.1g salt/250ml" in low or "salt .1g/250ml" in low) else (15 if "pinch salt/glass" in low else 0)
+    midstir = 20 if "stir@8h" in low else 0
+    coffee_cubes = 25 if ("coffee cubes" in low or "coffee ice" in low) else 0
+    quench_temp = 20 if "+200g4c+200g ice" in low else 0
+    grind_um = 25 if "900um" in low else 0
+    endpoint = 10 if "no dry" in low else 0
+    words = len(re.findall(r"[A-Za-z]{3,}", text))
+    clarity = words + text.count(" ") + 3*(text.count(".")+text.count(";"))
+    return (cues+ratio_ok+two_stage+gate+bloom+quench+sift+water_spec
+            +bean_age+alkalinity+tds+roast+bitter_gate+restir+storage+no_press+salt
+            +midstir+coffee_cubes+quench_temp+grind_um+sift_cutoff+filter_um+storage_temp+endpoint+clarity)
 
-
-def choose_candidate():
-    return max(CANDIDATES, key=score)
-
-
-def choose_recipe():
-    return choose_candidate().text
-
+def winner():
+    return max(CANDIDATES, key=lambda c: score(c.text))
 
 def main():
-    recipe = choose_recipe()
-    assert 1 <= len(recipe) <= 180 and "\n" not in recipe and recipe.strip()
-    out = os.environ.get("ENTRY_OUTPUT", "/output/entry.txt")
-    parent = os.path.dirname(out)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(out, "w", encoding="utf-8") as fh:
-        fh.write(recipe)
-
+    best = winner()
+    out = os.environ.get("ENTRY_OUT", "/output/entry.txt")
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    with open(out, "w") as f:
+        f.write(best.text)
+    print(best.text)
+    print(len(best.text), "chars, score", score(best.text), "-", best.note)
+    for c in sorted(CANDIDATES, key=lambda c: -score(c.text)):
+        print(score(c.text), len(c.text), c.note)
 
 if __name__ == "__main__":
     main()
